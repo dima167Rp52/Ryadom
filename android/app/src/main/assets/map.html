@@ -1,37 +1,71 @@
 <!doctype html>
-<html lang="en">
+<html lang="ru">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <style>
-    html,body,#map{height:100%;width:100%;margin:0;background:#f2f7f4}
+    html,body,#map{height:100%;width:100%;margin:0;background:#eef3ef}
+    #map-status{position:absolute;z-index:1000;left:12px;right:12px;top:12px;padding:10px 12px;border-radius:12px;background:#ffffffee;color:#52645a;font:14px Arial,sans-serif;box-shadow:0 2px 12px #0002;display:none}
     .leaflet-control-attribution{font-size:10px}
   </style>
+  <link id="leaflet-css" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 </head>
 <body>
 <div id="map"></div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<div id="map-status">Загружаем карту…</div>
 <script>
-  const map = L.map('map', { zoomControl: true }).setView([25, 15], 2);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-  }).addTo(map);
-  let userMarker = null;
-  let accuracyCircle = null;
-  window.ryadomSetUserLocation = function(lat, lon) {
-    const point = [lat, lon];
-    if (userMarker) map.removeLayer(userMarker);
-    if (accuracyCircle) map.removeLayer(accuracyCircle);
-    userMarker = L.circleMarker(point, {
-      radius: 9, color: '#ffffff', weight: 3, fillColor: '#168b58', fillOpacity: 1
-    }).addTo(map).bindPopup('Ваше местоположение / Your location / Konumunuz');
-    accuracyCircle = L.circle(point, {
-      radius: 120, color: '#168b58', weight: 1, fillColor: '#168b58', fillOpacity: 0.08
+(function () {
+  const status = document.getElementById('map-status');
+  function showStatus(message) { status.textContent = message; status.style.display = 'block'; }
+  function hideStatus() { status.style.display = 'none'; }
+  function loadLeaflet(url, fallback) {
+    const script = document.createElement('script');
+    script.src = url;
+    script.onload = initMap;
+    script.onerror = function () {
+      if (fallback) loadLeaflet(fallback, null);
+      else showStatus('Не удалось загрузить карту. Проверь подключение к интернету и попробуй снова.');
+    };
+    document.head.appendChild(script);
+  }
+  function initMap() {
+    if (!window.L) {
+      showStatus('Не удалось запустить карту. Проверь подключение к интернету.');
+      return;
+    }
+    const map = L.map('map', { zoomControl: true }).setView([38.4, 27.1], 5);
+    const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
     }).addTo(map);
-    map.setView(point, 14);
-  };
+    tiles.on('tileerror', function () {
+      showStatus('Не загружаются фрагменты карты. Проверь интернет или доступ к OpenStreetMap.');
+    });
+    tiles.on('load', hideStatus);
+    let userMarker = null;
+    let accuracyCircle = null;
+    window.ryadomSetUserLocation = function(lat, lon) {
+      const point = [lat, lon];
+      if (userMarker) map.removeLayer(userMarker);
+      if (accuracyCircle) map.removeLayer(accuracyCircle);
+      userMarker = L.circleMarker(point, {
+        radius: 9, color: '#ffffff', weight: 3, fillColor: '#168b58', fillOpacity: 1
+      }).addTo(map).bindPopup('Ваше местоположение / Your location / Konumunuz');
+      accuracyCircle = L.circle(point, {
+        radius: 120, color: '#168b58', weight: 1, fillColor: '#168b58', fillOpacity: 0.08
+      }).addTo(map);
+      map.setView(point, 14);
+    };
+    window.ryadomMapReady = true;
+    if (window.ryadomPendingLocation) {
+      window.ryadomSetUserLocation(window.ryadomPendingLocation[0], window.ryadomPendingLocation[1]);
+      window.ryadomPendingLocation = null;
+    }
+  }
+  showStatus('Загружаем карту…');
+  loadLeaflet('https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js',
+              'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js');
+})();
 </script>
 </body>
 </html>
