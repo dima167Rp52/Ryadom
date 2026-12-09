@@ -1,0 +1,24 @@
+# Local environment and secrets
+.env
+backend/.env
+*.pem
+*.key
+google-services.json
+local.properties
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+backend/ryadom.db
+backend/test.db
+
+# Android / Gradle
+.gradle/
+build/
+**/build/
+.idea/
+*.iml
+.DS_Store

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    html,body,#map{height:100%;width:100%;margin:0;background:#f2f7f4}
+    .leaflet-control-attribution{font-size:10px}
+  </style>
+</head>
+<body>
+<div id="map"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  const map = L.map('map', { zoomControl: true }).setView([25, 15], 2);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+  }).addTo(map);
+  let userMarker = null;
+  let accuracyCircle = null;
+  window.ryadomSetUserLocation = function(lat, lon) {
+    const point = [lat, lon];
+    if (userMarker) map.removeLayer(userMarker);
+    if (accuracyCircle) map.removeLayer(accuracyCircle);
+    userMarker = L.circleMarker(point, {
+      radius: 9, color: '#ffffff', weight: 3, fillColor: '#168b58', fillOpacity: 1
+    }).addTo(map).bindPopup('Ваше местоположение / Your location / Konumunuz');
+    accuracyCircle = L.circle(point, {
+      radius: 120, color: '#168b58', weight: 1, fillColor: '#168b58', fillOpacity: 0.08
+    }).addTo(map);
+    map.setView(point, 14);
+  };
+</script>
+</body>
+</html>
