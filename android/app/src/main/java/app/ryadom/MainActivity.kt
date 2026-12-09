@@ -1,9 +1,5 @@
 package app.ryadom
 
-private const val LANGUAGE_PREFS = "ryadom_settings"
-private const val LANGUAGE_KEY = "app_language"
-private const val LANGUAGE_SYSTEM = "system"
-
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -83,6 +79,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import java.util.Locale
+
+private const val LANGUAGE_PREFS = "ryadom_settings"
+private const val LANGUAGE_KEY = "app_language"
+private const val LANGUAGE_SYSTEM = "system"
 
 class MainActivity : ComponentActivity() {
     override fun attachBaseContext(newBase: Context) {
