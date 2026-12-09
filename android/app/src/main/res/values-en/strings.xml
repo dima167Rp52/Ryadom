@@ -45,4 +45,9 @@
     <string name="category_move">Moving</string>
     <string name="draft_title">Request preview</string>
     <string name="close">Got it</string>
+<string name="language_title">App language</string>
+<string name="language_system">System default</string>
+<string name="language_russian">Russian</string>
+<string name="language_english">English</string>
+<string name="language_turkish">Turkish</string>
 </resources>
