@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import and_, or_
+from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -92,8 +92,10 @@ def request_output(
     owner: User,
     current_user: User,
     distance: float | None = None,
+    show_location_note: bool = False,
 ) -> RequestOutput:
-    # Deliberately expose only a coarse map point. Exact coordinates stay server-side.
+    # Public map coordinates are deliberately coarse. Exact coordinates remain server-side.
+    # A private landmark is visible only to the owner and users who offered help.
     return RequestOutput(
         id=item.id,
         title=item.title,
@@ -102,7 +104,11 @@ def request_output(
         approximate_latitude=round(item.latitude, 3),
         approximate_longitude=round(item.longitude, 3),
         distance_km=round(distance, 1) if distance is not None else None,
-        public_location_note=item.public_location_note,
+        public_location_note=(
+            item.public_location_note
+            if item.owner_id == current_user.id or show_location_note
+            else None
+        ),
         status=item.status,
         owner_name=owner.display_name,
         is_mine=item.owner_id == current_user.id,
@@ -113,6 +119,13 @@ def request_output(
 def require_offer_participant(offer: Offer, request_item: HelpRequest, user: User) -> None:
     if user.id not in {offer.helper_id, request_item.owner_id}:
         raise HTTPException(status_code=403, detail="This conversation is private.")
+
+
+def user_has_offer(db: Session, request_id: str, user_id: str) -> bool:
+    return db.query(Offer.id).filter(
+        Offer.request_id == request_id,
+        Offer.helper_id == user_id,
+    ).first() is not None
 
 
 @app.get("/health")
@@ -176,7 +189,6 @@ def create_request(payload: RequestCreate, user: CurrentUser, db: DbSession) -> 
 
 @app.post("/requests/nearby", response_model=list[RequestOutput])
 def nearby_requests(payload: NearbySearch, user: CurrentUser, db: DbSession) -> list[RequestOutput]:
-    # A bounding-box query narrows database results before the exact distance calculation.
     lat_delta = payload.radius_km / 110.574
     cosine = max(abs(math.cos(math.radians(payload.latitude))), 0.01)
     lon_delta = min(180.0, payload.radius_km / (111.320 * cosine))
@@ -197,13 +209,20 @@ def nearby_requests(payload: NearbySearch, user: CurrentUser, db: DbSession) -> 
 
     results: list[tuple[float, RequestOutput]] = []
     for item in query.order_by(HelpRequest.created_at.desc()).limit(250).all():
-        distance = distance_km(
-            payload.latitude, payload.longitude, item.latitude, item.longitude
-        )
+        distance = distance_km(payload.latitude, payload.longitude, item.latitude, item.longitude)
         if distance <= payload.radius_km:
             owner = db.get(User, item.owner_id)
             if owner is not None:
-                results.append((distance, request_output(item, owner, user, distance)))
+                results.append((
+                    distance,
+                    request_output(
+                        item,
+                        owner,
+                        user,
+                        distance,
+                        show_location_note=user_has_offer(db, item.id, user.id),
+                    ),
+                ))
     results.sort(key=lambda pair: pair[0])
     return [entry for _, entry in results[:100]]
 
@@ -216,7 +235,12 @@ def get_request(request_id: str, user: CurrentUser, db: DbSession) -> RequestOut
     owner = db.get(User, item.owner_id)
     if owner is None:
         raise HTTPException(status_code=404, detail="Request owner not found.")
-    return request_output(item, owner, user)
+    return request_output(
+        item,
+        owner,
+        user,
+        show_location_note=user_has_offer(db, item.id, user.id),
+    )
 
 
 @app.post("/requests/{request_id}/offers", response_model=OfferOutput, status_code=status.HTTP_201_CREATED)
@@ -270,7 +294,9 @@ def list_offers(request_id: str, user: CurrentUser, db: DbSession) -> list[Offer
         raise HTTPException(status_code=404, detail="Request not found.")
     if item.owner_id != user.id:
         raise HTTPException(status_code=403, detail="Only the request owner can view all offers.")
-    offers = db.query(Offer).filter(Offer.request_id == item.id).order_by(Offer.created_at.asc()).all()
+    offers = db.query(Offer).filter(
+        Offer.request_id == item.id
+    ).order_by(Offer.created_at.asc()).all()
     output = []
     for offer in offers:
         helper = db.get(User, offer.helper_id)
@@ -312,12 +338,7 @@ def list_messages(offer_id: str, user: CurrentUser, db: DbSession) -> list[Messa
 
 
 @app.post("/offers/{offer_id}/messages", response_model=MessageOutput, status_code=status.HTTP_201_CREATED)
-def send_message(
-    offer_id: str,
-    payload: MessageCreate,
-    user: CurrentUser,
-    db: DbSession,
-) -> MessageOutput:
+def send_message(offer_id: str, payload: MessageCreate, user: CurrentUser, db: DbSession) -> MessageOutput:
     offer = db.get(Offer, offer_id)
     if offer is None:
         raise HTTPException(status_code=404, detail="Conversation not found.")
@@ -356,11 +377,7 @@ def list_notifications(user: CurrentUser, db: DbSession) -> list[NotificationOut
 
 
 @app.patch("/notifications/{notification_id}/read", response_model=NotificationOutput)
-def mark_notification_read(
-    notification_id: int,
-    user: CurrentUser,
-    db: DbSession,
-) -> NotificationOutput:
+def mark_notification_read(notification_id: int, user: CurrentUser, db: DbSession) -> NotificationOutput:
     item = db.query(Notification).filter(
         Notification.id == notification_id,
         Notification.user_id == user.id,

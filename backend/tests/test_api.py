@@ -47,6 +47,24 @@ def test_request_offer_chat_and_notification_flow():
         )
         assert created.status_code == 201, created.text
         request_id = created.json()["id"]
+        assert created.json()["public_location_note"] == "Near the public park entrance"
+
+        nearby_before_offer = client.post(
+            "/requests/nearby",
+            headers=helper_headers,
+            json={"latitude": 36.8970, "longitude": 30.7135, "radius_km": 15},
+        )
+        assert nearby_before_offer.status_code == 200, nearby_before_offer.text
+        before = next(item for item in nearby_before_offer.json() if item["id"] == request_id)
+        assert before["public_location_note"] is None
+
+        offer = client.post(f"/requests/{request_id}/offers", headers=helper_headers)
+        assert offer.status_code == 201, offer.text
+        offer_id = offer.json()["id"]
+
+        request_after_offer = client.get(f"/requests/{request_id}", headers=helper_headers)
+        assert request_after_offer.status_code == 200
+        assert request_after_offer.json()["public_location_note"] == "Near the public park entrance"
 
         nearby = client.post(
             "/requests/nearby",
@@ -58,13 +76,6 @@ def test_request_offer_chat_and_notification_flow():
         assert "latitude" not in nearby.json()[0]
         assert "longitude" not in nearby.json()[0]
 
-        offer = client.post(
-            f"/requests/{request_id}/offers",
-            headers=helper_headers,
-        )
-        assert offer.status_code == 201, offer.text
-        offer_id = offer.json()["id"]
-
         message = client.post(
             f"/offers/{offer_id}/messages",
             headers=helper_headers,
@@ -72,10 +83,7 @@ def test_request_offer_chat_and_notification_flow():
         )
         assert message.status_code == 201, message.text
 
-        messages = client.get(
-            f"/offers/{offer_id}/messages",
-            headers=owner_headers,
-        )
+        messages = client.get(f"/offers/{offer_id}/messages", headers=owner_headers)
         assert messages.status_code == 200
         assert len(messages.json()) == 1
 
