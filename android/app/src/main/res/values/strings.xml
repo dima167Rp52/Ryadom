@@ -45,4 +45,9 @@
     <string name="category_move">Перенос</string>
     <string name="draft_title">Предварительный просмотр</string>
     <string name="close">Понятно</string>
+<string name="language_title">Язык приложения</string>
+<string name="language_system">Как в телефоне</string>
+<string name="language_russian">Русский</string>
+<string name="language_english">Английский</string>
+<string name="language_turkish">Турецкий</string>
 </resources>
