@@ -1,8 +1,13 @@
 package app.ryadom
 
+private const val LANGUAGE_PREFS = "ryadom_settings"
+private const val LANGUAGE_KEY = "app_language"
+private const val LANGUAGE_SYSTEM = "system"
+
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.Configuration
 import android.location.Location
 import android.location.LocationManager
 import android.os.Bundle
@@ -14,6 +19,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,6 +58,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -75,8 +82,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        val language = newBase.getSharedPreferences(LANGUAGE_PREFS, Context.MODE_PRIVATE)
+            .getString(LANGUAGE_KEY, LANGUAGE_SYSTEM) ?: LANGUAGE_SYSTEM
+
+        val localizedContext = if (language == LANGUAGE_SYSTEM) {
+            Locale.setDefault(newBase.resources.configuration.locale ?: Locale.getDefault())
+            newBase
+        } else {
+            val locale = Locale.forLanguageTag(language)
+            Locale.setDefault(locale)
+            val configuration = Configuration(newBase.resources.configuration)
+            configuration.setLocale(locale)
+            newBase.createConfigurationContext(configuration)
+        }
+        super.attachBaseContext(localizedContext)
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
@@ -118,6 +142,21 @@ private fun RyadomApp() {
     val context = LocalContext.current
     var selectedTab by rememberSaveable { mutableStateOf(AppTab.HOME) }
     var userLocation by remember { mutableStateOf<Location?>(null) }
+    var selectedLanguage by rememberSaveable {
+        mutableStateOf(
+            context.getSharedPreferences(LANGUAGE_PREFS, Context.MODE_PRIVATE)
+                .getString(LANGUAGE_KEY, LANGUAGE_SYSTEM) ?: LANGUAGE_SYSTEM
+        )
+    }
+
+    val changeLanguage: (String) -> Unit = { language ->
+        context.getSharedPreferences(LANGUAGE_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(LANGUAGE_KEY, language)
+            .apply()
+        selectedLanguage = language
+        (context as? ComponentActivity)?.recreate()
+    }
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -191,7 +230,7 @@ private fun RyadomApp() {
                 AppTab.MAP -> MapScreen(userLocation, requestLocation)
                 AppTab.CREATE -> CreateRequestScreen()
                 AppTab.CHATS -> EmptyChatsScreen()
-                AppTab.PROFILE -> ProfileScreen(userLocation)
+                AppTab.PROFILE -> ProfileScreen(userLocation, selectedLanguage, changeLanguage)
             }
         }
     }
@@ -519,7 +558,15 @@ private fun EmptyChatsScreen() {
 }
 
 @Composable
-private fun ProfileScreen(location: Location?) {
+private fun ProfileScreen(location: Location?, selectedLanguage: String, onLanguageSelected: (String) -> Unit) {
+    var showLanguageDialog by rememberSaveable { mutableStateOf(false) }
+    val selectedLanguageLabel = when (selectedLanguage) {
+        "ru" -> stringResource(R.string.language_russian)
+        "en" -> stringResource(R.string.language_english)
+        "tr" -> stringResource(R.string.language_turkish)
+        else -> stringResource(R.string.language_system)
+    }
+
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
         Text(stringResource(R.string.profile_title), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color(0xFF18392B))
         Spacer(Modifier.height(18.dp))
@@ -546,6 +593,66 @@ private fun ProfileScreen(location: Location?) {
         )
         Spacer(Modifier.height(12.dp))
         InfoCard(stringResource(R.string.privacy_title), stringResource(R.string.privacy_text), Icons.Outlined.Shield)
+        Spacer(Modifier.height(12.dp))
+        Surface(
+            onClick = { showLanguageDialog = true },
+            shape = RoundedCornerShape(18.dp),
+            color = Color.White
+        ) {
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("🌐", fontSize = 23.sp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.language_title), color = Color(0xFF203D2F), fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(4.dp))
+                    Text(selectedLanguageLabel, color = Color(0xFF718077), fontSize = 12.sp)
+                }
+                Text("›", color = Color(0xFF159B62), fontSize = 26.sp)
+            }
+        }
+    }
+
+    if (showLanguageDialog) {
+        AlertDialog(
+            onDismissRequest = { showLanguageDialog = false },
+            title = { Text(stringResource(R.string.language_title)) },
+            text = {
+                Column {
+                    LanguageOptionRow(R.string.language_system, selectedLanguage == LANGUAGE_SYSTEM) {
+                        showLanguageDialog = false
+                        onLanguageSelected(LANGUAGE_SYSTEM)
+                    }
+                    LanguageOptionRow(R.string.language_russian, selectedLanguage == "ru") {
+                        showLanguageDialog = false
+                        onLanguageSelected("ru")
+                    }
+                    LanguageOptionRow(R.string.language_english, selectedLanguage == "en") {
+                        showLanguageDialog = false
+                        onLanguageSelected("en")
+                    }
+                    LanguageOptionRow(R.string.language_turkish, selectedLanguage == "tr") {
+                        showLanguageDialog = false
+                        onLanguageSelected("tr")
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLanguageDialog = false }) {
+                    Text(stringResource(R.string.close))
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun LanguageOptionRow(labelRes: Int, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(selected = selected, onClick = onClick)
+        Text(stringResource(labelRes), modifier = Modifier.padding(start = 8.dp), color = Color(0xFF203D2F))
     }
 }
 
