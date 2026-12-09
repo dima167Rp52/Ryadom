@@ -413,6 +413,11 @@ private fun MapView(location: Location?, modifier: Modifier = Modifier) {
         WebView(context).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
+            settings.allowFileAccess = true
+            settings.allowContentAccess = true
+            settings.loadsImagesAutomatically = true
+            settings.blockNetworkLoads = false
+            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
             webViewClient = WebViewClient()
             loadUrl("file:///android_asset/map.html")
         }
