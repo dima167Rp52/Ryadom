@@ -417,6 +417,7 @@ private fun MapView(location: Location?, modifier: Modifier = Modifier) {
             settings.allowContentAccess = true
             settings.loadsImagesAutomatically = true
             settings.blockNetworkLoads = false
+            settings.userAgentString = settings.userAgentString + " Ryadom/0.1 (+https://github.com/dima167Rp52/Ryadom)"
             settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
             webViewClient = WebViewClient()
             loadUrl("file:///android_asset/map.html")
