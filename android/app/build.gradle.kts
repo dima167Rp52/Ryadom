@@ -9,7 +9,7 @@ val ryadomApiUrl = providers.gradleProperty("RYADOM_API_BASE_URL")
 
 android {
     namespace = "app.ryadom"
-    compileSdk = 37
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "app.ryadom"
