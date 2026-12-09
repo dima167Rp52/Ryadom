@@ -428,7 +428,10 @@ private fun MapView(location: Location?, modifier: Modifier = Modifier) {
     )
     LaunchedEffect(location?.latitude, location?.longitude) {
         if (location != null) {
-            val script = "window.ryadomSetUserLocation(" + location.latitude + "," + location.longitude + ");"
+            val script = "if (window.ryadomMapReady && window.ryadomSetUserLocation) { window.ryadomSetUserLocation(" +
+                location.latitude + "," + location.longitude +
+                "); } else { window.ryadomPendingLocation = [" + location.latitude + "," +
+                location.longitude + "]; }"
             webView.evaluateJavascript(script, null)
         }
     }
