@@ -45,4 +45,9 @@
     <string name="category_move">Taşıma</string>
     <string name="draft_title">Talep önizlemesi</string>
     <string name="close">Anladım</string>
+<string name="language_title">Uygulama dili</string>
+<string name="language_system">Telefon dili</string>
+<string name="language_russian">Rusça</string>
+<string name="language_english">İngilizce</string>
+<string name="language_turkish">Türkçe</string>
 </resources>
